@@ -1,11 +1,16 @@
 import {
+  apiRequest,
+  clientApiPath,
   getOrCreateClientId,
+  readStorageJson,
+  tryApiRequest,
+  writeStorageJson,
+} from './apiClient';
+import {
   loadCompletedLocalProfile,
   saveCompletedLocalProfile,
 } from './onboardingApi';
-import {
-  fetchDashboardPayload,
-} from './dashboardApi';
+import { fetchDashboardPayload } from './dashboardApi';
 import {
   ASSESSMENT_SUITE,
   CAREER_CATALOG,
@@ -14,38 +19,15 @@ import {
   buildSkillAnalysis,
   gradeAssessment,
 } from '../../server/services/curriculumData.js';
-import { computeDashboardSummary } from '../utils/journeyEngine';
 
 const LEARNING_KEY = 'skillbridge_learning_items_v1';
 const ATTEMPTS_KEY = 'skillbridge_assessment_attempts_v1';
 const MATCH_KEY = 'skillbridge_job_matches_v1';
 
-function readJson(key, fallback) {
-  if (typeof window === 'undefined') return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJson(key, value) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore quota issues.
-  }
-}
-
-// 1. Careers
+// Careers
 export async function fetchCareers() {
-  const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/careers/${encodeURIComponent(clientId)}`);
-    if (res.ok) return { ...(await res.json()), persistedIn: 'mongodb' };
-  } catch { /* fallback below */ }
+  const remote = await tryApiRequest(clientApiPath('careers'));
+  if (remote) return { ...remote, persistedIn: 'mongodb' };
 
   const dashboard = await fetchDashboardPayload();
   const profile = dashboard?.profile || loadCompletedLocalProfile();
@@ -66,19 +48,14 @@ export async function fetchCareers() {
 }
 
 export async function selectTargetCareer(careerId) {
-  const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/careers/${encodeURIComponent(clientId)}/select`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ careerId }),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      saveCompletedLocalProfile({ ...json.profile, persistedIn: 'mongodb' });
-      return { ...json, persistedIn: 'mongodb' };
-    }
-  } catch { /* fallback below */ }
+  const json = await tryApiRequest(clientApiPath('careers', '/select'), {
+    method: 'POST',
+    body: { careerId },
+  });
+  if (json) {
+    saveCompletedLocalProfile({ ...json.profile, persistedIn: 'mongodb' });
+    return { ...json, persistedIn: 'mongodb' };
+  }
 
   const selected = CAREER_CATALOG.find((c) => c.id === careerId);
   const profile = loadCompletedLocalProfile();
@@ -94,27 +71,23 @@ export async function selectTargetCareer(careerId) {
         : undefined,
     };
     saveCompletedLocalProfile(next);
-    const localJourney = readJson('skillbridge_journey_v1', null);
+    const localJourney = readStorageJson('skillbridge_journey_v1', null);
     if (localJourney) {
       localJourney.targetCareer = selected.title;
-      writeJson('skillbridge_journey_v1', localJourney);
+      writeStorageJson('skillbridge_journey_v1', localJourney);
     }
     return { targetCareer: selected.title, persistedIn: 'local_preview' };
   }
   return { targetCareer: selected?.title || '', persistedIn: 'local_preview' };
 }
 
-// 2. Skill Analysis
+// Skill Analysis
 export async function fetchSkillAnalysis() {
-  const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/skills/${encodeURIComponent(clientId)}`);
-    if (res.ok) {
-      const json = await res.json();
-      const profile = loadCompletedLocalProfile();
-      return { ...json, userName: profile?.name || '', persistedIn: 'mongodb' };
-    }
-  } catch { /* fallback below */ }
+  const json = await tryApiRequest(clientApiPath('skills'));
+  if (json) {
+    const profile = loadCompletedLocalProfile();
+    return { ...json, userName: profile?.name || '', persistedIn: 'mongodb' };
+  }
 
   const dashboard = await fetchDashboardPayload();
   if (!dashboard) return null;
@@ -126,104 +99,83 @@ export async function fetchSkillAnalysis() {
   };
 }
 
-// 3. Learning Experience
+// Learning Experience
 export async function fetchLearningData() {
-  const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/learning/${encodeURIComponent(clientId)}`);
-    if (res.ok) return { ...(await res.json()), persistedIn: 'mongodb' };
-  } catch { /* fallback below */ }
+  const remote = await tryApiRequest(clientApiPath('learning'));
+  if (remote) return { ...remote, persistedIn: 'mongodb' };
 
   return {
     modules: LEARNING_MODULES,
-    completedItemIds: readJson(LEARNING_KEY, []),
+    completedItemIds: readStorageJson(LEARNING_KEY, []),
     persistedIn: 'local_preview',
   };
 }
 
 export async function toggleLearningItem(itemId, currentCompleted) {
-  const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/learning/${encodeURIComponent(clientId)}/toggle-item`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemId }),
-    });
-    if (res.ok) return (await res.json()).completedItemIds;
-  } catch { /* fallback below */ }
+  const json = await tryApiRequest(clientApiPath('learning', '/toggle-item'), {
+    method: 'POST',
+    body: { itemId },
+  });
+  if (json) return json.completedItemIds;
 
   const set = new Set(currentCompleted);
   if (set.has(itemId)) set.delete(itemId);
   else set.add(itemId);
   const next = Array.from(set);
-  writeJson(LEARNING_KEY, next);
+  writeStorageJson(LEARNING_KEY, next);
   return next;
 }
 
-// 4. Assessments
+// Assessments
 export async function fetchAssessmentsData() {
-  const clientId = getOrCreateClientId();
   const profile = loadCompletedLocalProfile();
-  try {
-    const res = await fetch(`/api/assessments/${encodeURIComponent(clientId)}`);
-    if (res.ok) return { ...(await res.json()), userName: profile?.name || '', persistedIn: 'mongodb' };
-  } catch { /* fallback below */ }
+  const remote = await tryApiRequest(clientApiPath('assessments'));
+  if (remote) return { ...remote, userName: profile?.name || '', persistedIn: 'mongodb' };
 
   return {
     activeAssessment: ASSESSMENT_SUITE,
-    attempts: readJson(ATTEMPTS_KEY, []),
+    attempts: readStorageJson(ATTEMPTS_KEY, []),
     userName: profile?.name || '',
     persistedIn: 'local_preview',
   };
 }
 
 export async function submitAssessmentAnswers(answers) {
-  const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/assessments/${encodeURIComponent(clientId)}/submit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers }),
-    });
-    if (res.ok) return { attempt: (await res.json()).attempt, persistedIn: 'mongodb' };
-  } catch { /* fallback below */ }
+  const json = await tryApiRequest(clientApiPath('assessments', '/submit'), {
+    method: 'POST',
+    body: { answers },
+  });
+  if (json) return { attempt: json.attempt, persistedIn: 'mongodb' };
 
   const graded = {
     ...gradeAssessment(ASSESSMENT_SUITE, answers),
     _id: `att_${Date.now()}`,
     completedAt: new Date().toISOString(),
   };
-  const existing = readJson(ATTEMPTS_KEY, []);
-  writeJson(ATTEMPTS_KEY, [graded, ...existing].slice(0, 12));
+  const existing = readStorageJson(ATTEMPTS_KEY, []);
+  writeStorageJson(ATTEMPTS_KEY, [graded, ...existing].slice(0, 12));
   return { attempt: graded, persistedIn: 'local_preview' };
 }
 
-// 5. Job Matching
+// Job Matching
 export async function fetchJobMatchHistory() {
-  const clientId = getOrCreateClientId();
   const profile = loadCompletedLocalProfile();
-  try {
-    const res = await fetch(`/api/match/${encodeURIComponent(clientId)}/history`);
-    if (res.ok) return { ...(await res.json()), userName: profile?.name || '', persistedIn: 'mongodb' };
-  } catch { /* fallback below */ }
+  const remote = await tryApiRequest(clientApiPath('match', '/history'));
+  if (remote) return { ...remote, userName: profile?.name || '', persistedIn: 'mongodb' };
 
   return {
-    history: readJson(MATCH_KEY, []),
+    history: readStorageJson(MATCH_KEY, []),
     userName: profile?.name || '',
     persistedIn: 'local_preview',
   };
 }
 
 export async function runJobMatchAnalysis(payload) {
-  const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/match/${encodeURIComponent(clientId)}/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) return { report: (await res.json()).report, persistedIn: 'mongodb' };
-  } catch { /* fallback below */ }
+  const json = await tryApiRequest(clientApiPath('match', '/analyze'), {
+    method: 'POST',
+    body: payload,
+  });
+  if (json) return { report: json.report, persistedIn: 'mongodb' };
 
   const profile = loadCompletedLocalProfile();
   const report = {
@@ -234,31 +186,30 @@ export async function runJobMatchAnalysis(payload) {
     _id: `jd_${Date.now()}`,
     createdAt: new Date().toISOString(),
   };
-  const existing = readJson(MATCH_KEY, []);
-  writeJson(MATCH_KEY, [report, ...existing].slice(0, 10));
+  const existing = readStorageJson(MATCH_KEY, []);
+  writeStorageJson(MATCH_KEY, [report, ...existing].slice(0, 10));
   return { report, persistedIn: 'local_preview' };
 }
 
-// 6. Analytics (strictly persisted MongoDB records — zero fabricated local stats)
+// Analytics (strictly persisted records — returns null on 404)
 export async function fetchAnalyticsData() {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/analytics/${encodeURIComponent(clientId)}`);
-  if (res.status === 404) return null;
-  if (!res.ok) {
-    const json = await res.json().catch(() => ({}));
-    throw new Error(json.error || 'Analytics require a live SkillBridge server connection.');
+  try {
+    const data = await apiRequest(
+      clientApiPath('analytics'),
+      {},
+      'Analytics require a live SkillBridge server connection.',
+    );
+    return { ...data, persistedIn: 'mongodb' };
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
   }
-  const data = await res.json();
-  return { ...data, persistedIn: 'mongodb' };
 }
 
-// 7. Profile
+// Profile Management
 export async function fetchFullProfile() {
-  const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/profile/${encodeURIComponent(clientId)}`);
-    if (res.ok) return { ...(await res.json()), persistedIn: 'mongodb' };
-  } catch { /* fallback below */ }
+  const remote = await tryApiRequest(clientApiPath('profile'));
+  if (remote) return { ...remote, persistedIn: 'mongodb' };
 
   const profile = loadCompletedLocalProfile();
   return profile ? { profile, persistedIn: 'local_preview' } : null;
@@ -266,18 +217,14 @@ export async function fetchFullProfile() {
 
 export async function saveFullProfile(nextProfile) {
   const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/profile/${encodeURIComponent(clientId)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nextProfile),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      saveCompletedLocalProfile({ ...json.profile, persistedIn: 'mongodb' });
-      return { profile: json.profile, persistedIn: 'mongodb' };
-    }
-  } catch { /* fallback below */ }
+  const json = await tryApiRequest(clientApiPath('profile', '', clientId), {
+    method: 'PUT',
+    body: nextProfile,
+  });
+  if (json) {
+    saveCompletedLocalProfile({ ...json.profile, persistedIn: 'mongodb' });
+    return { profile: json.profile, persistedIn: 'mongodb' };
+  }
 
   const merged = { ...nextProfile, clientId, updatedAt: new Date().toISOString() };
   saveCompletedLocalProfile(merged);
@@ -286,18 +233,14 @@ export async function saveFullProfile(nextProfile) {
 
 export async function processResumeWithApi({ filename, resumeText }) {
   const clientId = getOrCreateClientId();
-  try {
-    const res = await fetch(`/api/resume/${encodeURIComponent(clientId)}/process`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename, resumeText }),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      saveCompletedLocalProfile({ ...json.profile, persistedIn: 'mongodb' });
-      return json;
-    }
-  } catch { /* fallback below */ }
+  const json = await tryApiRequest(clientApiPath('resume', '/process', clientId), {
+    method: 'POST',
+    body: { filename, resumeText },
+  });
+  if (json) {
+    saveCompletedLocalProfile({ ...json.profile, persistedIn: 'mongodb' });
+    return json;
+  }
 
   const profile = loadCompletedLocalProfile();
   const analyzed = analyzeJobDescription({ text: resumeText }, []);

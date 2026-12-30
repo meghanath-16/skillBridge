@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { clientIdField, defineModel, trimmedStringField } from './schemaHelpers.js';
 
 const milestoneSchema = new mongoose.Schema(
   {
@@ -81,42 +82,28 @@ const achievementSchema = new mongoose.Schema(
   { _id: false },
 );
 
-const careerJourneySchema = new mongoose.Schema(
-  {
-    clientId: {
-      type: String,
-      required: true,
-      unique: true,
-      index: true,
-    },
-    targetCareer: { type: String, required: true },
-    trackKey: { type: String, default: 'software' },
-    destinations: { type: [destinationSchema], default: [] },
-    growthHistory: { type: [growthEventSchema], default: [] },
-    achievements: { type: [achievementSchema], default: [] },
-    completedLearningItems: { type: [String], default: [] },
-    learnedLog: {
-      type: [
-        new mongoose.Schema(
-          {
-            id: { type: String, required: true },
-            topic: { type: String, required: true, trim: true, maxlength: 120 },
-            note: { type: String, trim: true, maxlength: 500, default: '' },
-            goalTag: { type: String, trim: true, maxlength: 80, default: '' },
-            date: { type: Date, default: Date.now },
-          },
-          { _id: false },
-        ),
-      ],
-      default: [],
-    },
-    lastUnlockedDestinationId: { type: String, default: null },
+export const CareerJourney = defineModel('CareerJourney', {
+  clientId: clientIdField({ unique: true }),
+  targetCareer: { type: String, required: true },
+  trackKey: { type: String, default: 'software' },
+  destinations: { type: [destinationSchema], default: [] },
+  growthHistory: { type: [growthEventSchema], default: [] },
+  achievements: { type: [achievementSchema], default: [] },
+  completedLearningItems: { type: [String], default: [] },
+  learnedLog: {
+    type: [
+      new mongoose.Schema(
+        {
+          id: { type: String, required: true },
+          topic: trimmedStringField({ required: true, maxlength: 120 }),
+          note: trimmedStringField({ maxlength: 500, defaultValue: '' }),
+          goalTag: trimmedStringField({ maxlength: 80, defaultValue: '' }),
+          date: { type: Date, default: Date.now },
+        },
+        { _id: false },
+      ),
+    ],
+    default: [],
   },
-  {
-    timestamps: true,
-  },
-);
-
-export const CareerJourney =
-  mongoose.models.CareerJourney ||
-  mongoose.model('CareerJourney', careerJourneySchema);
+  lastUnlockedDestinationId: { type: String, default: null },
+});

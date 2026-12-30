@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { clientIdField, defineModel, difficultyField } from './schemaHelpers.js';
 
 const competencyScoreSchema = new mongoose.Schema(
   {
@@ -14,53 +15,34 @@ const competencyScoreSchema = new mongoose.Schema(
   { _id: false },
 );
 
-const competencyProfileSchema = new mongoose.Schema(
-  {
-    clientId: { type: String, required: true, unique: true, index: true },
-    competencies: {
-      conceptual: { type: competencyScoreSchema, default: () => ({}) },
-      codeComprehension: { type: competencyScoreSchema, default: () => ({}) },
-      dsa: { type: competencyScoreSchema, default: () => ({}) },
-      implementation: { type: competencyScoreSchema, default: () => ({}) },
-      debugging: { type: competencyScoreSchema, default: () => ({}) },
-      architecture: { type: competencyScoreSchema, default: () => ({}) },
-    },
-    adaptiveDifficulty: {
-      knowledge: {
-        type: String,
-        enum: ['foundational', 'intermediate', 'advanced'],
-        default: 'foundational',
-      },
-      algorithm: {
-        type: String,
-        enum: ['foundational', 'intermediate', 'advanced'],
-        default: 'foundational',
-      },
-      development: {
-        type: String,
-        enum: ['foundational', 'intermediate', 'advanced'],
-        default: 'foundational',
-      },
-    },
-    weaknesses: {
-      type: [
-        new mongoose.Schema(
-          {
-            label: String,
-            competency: String,
-            source: String,
-            detectedAt: { type: Date, default: Date.now },
-          },
-          { _id: false },
-        ),
-      ],
-      default: [],
-    },
-    totalEvaluations: { type: Number, default: 0 },
+export const CompetencyProfile = defineModel('CompetencyProfile', {
+  clientId: clientIdField({ unique: true }),
+  competencies: {
+    conceptual: { type: competencyScoreSchema, default: () => ({}) },
+    codeComprehension: { type: competencyScoreSchema, default: () => ({}) },
+    dsa: { type: competencyScoreSchema, default: () => ({}) },
+    implementation: { type: competencyScoreSchema, default: () => ({}) },
+    debugging: { type: competencyScoreSchema, default: () => ({}) },
+    architecture: { type: competencyScoreSchema, default: () => ({}) },
   },
-  { timestamps: true },
-);
-
-export const CompetencyProfile =
-  mongoose.models.CompetencyProfile ||
-  mongoose.model('CompetencyProfile', competencyProfileSchema);
+  adaptiveDifficulty: {
+    knowledge: difficultyField('foundational'),
+    algorithm: difficultyField('foundational'),
+    development: difficultyField('foundational'),
+  },
+  weaknesses: {
+    type: [
+      new mongoose.Schema(
+        {
+          label: String,
+          competency: String,
+          source: String,
+          detectedAt: { type: Date, default: Date.now },
+        },
+        { _id: false },
+      ),
+    ],
+    default: [],
+  },
+  totalEvaluations: { type: Number, default: 0 },
+});

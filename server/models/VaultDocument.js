@@ -1,18 +1,19 @@
-import mongoose from 'mongoose';
+import { clientIdField, defineModel, trimmedStringField } from './schemaHelpers.js';
 
-const vaultDocumentSchema = new mongoose.Schema(
+export const VaultDocument = defineModel(
+  'VaultDocument',
   {
-    clientId: { type: String, required: true, index: true },
-    title: { type: String, required: true, trim: true, maxlength: 180 },
-    filename: { type: String, required: true, trim: true, maxlength: 200 },
+    clientId: clientIdField(),
+    title: trimmedStringField({ required: true, maxlength: 180 }),
+    filename: trimmedStringField({ required: true, maxlength: 200 }),
     fileType: {
       type: String,
       enum: ['pdf', 'docx', 'txt', 'md', 'code'],
       default: 'txt',
     },
-    collectionName: { type: String, trim: true, maxlength: 80, default: 'General' },
-    subject: { type: String, trim: true, maxlength: 80, default: 'Core Engineering' },
-    folderPath: { type: String, trim: true, maxlength: 240, default: '' },
+    collectionName: trimmedStringField({ maxlength: 80, defaultValue: 'General' }),
+    subject: trimmedStringField({ maxlength: 80, defaultValue: 'Core Engineering' }),
+    folderPath: trimmedStringField({ maxlength: 240, defaultValue: '' }),
     pageCount: { type: Number, default: 1 },
     chunkCount: { type: Number, default: 0 },
     byteSize: { type: Number, default: 0 },
@@ -26,11 +27,9 @@ const vaultDocumentSchema = new mongoose.Schema(
     rawText: { type: String, default: '' },
     uploadedAt: { type: Date, default: Date.now },
   },
-  { timestamps: true },
+  {
+    configure(schema) {
+      schema.index({ clientId: 1, collectionName: 1 });
+    },
+  },
 );
-
-vaultDocumentSchema.index({ clientId: 1, collectionName: 1 });
-
-export const VaultDocument =
-  mongoose.models.VaultDocument ||
-  mongoose.model('VaultDocument', vaultDocumentSchema);

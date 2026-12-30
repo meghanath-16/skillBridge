@@ -1,84 +1,69 @@
-import { getOrCreateClientId } from './onboardingApi';
+import { apiRequest, clientApiPath } from './apiClient';
 
-async function parseJson(res, fallback) {
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(json.error || fallback);
-  }
-  return json;
+export function fetchRepoIntelligence() {
+  return apiRequest(
+    clientApiPath('intelligence', '/repositories'),
+    {},
+    'Could not load repository intelligence.',
+  );
 }
 
-export async function fetchRepoIntelligence() {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/intelligence/${encodeURIComponent(clientId)}/repositories`);
-  return parseJson(res, 'Could not load repository intelligence.');
+export function analyzeRepository(repoFullName) {
+  return apiRequest(
+    clientApiPath('intelligence', '/repositories/analyze'),
+    { method: 'POST', body: { repoFullName } },
+    'Failed to analyze repository.',
+  );
 }
 
-export async function analyzeRepository(repoFullName) {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/intelligence/${encodeURIComponent(clientId)}/repositories/analyze`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ repoFullName }),
-  });
-  return parseJson(res, 'Failed to analyze repository.');
+export function saveGitHubToken(token) {
+  return apiRequest(
+    clientApiPath('intelligence', '/github/token'),
+    { method: 'POST', body: { token } },
+    'Failed to save GitHub token.',
+  );
 }
 
-export async function saveGitHubToken(token) {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/intelligence/${encodeURIComponent(clientId)}/github/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token }),
-  });
-  return parseJson(res, 'Failed to save GitHub token.');
+export function fetchUnifiedIntegrations() {
+  return apiRequest(
+    clientApiPath('integrations', '/unified'),
+    {},
+    'Could not load unified profile integrations.',
+  );
 }
 
-export async function fetchUnifiedIntegrations() {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/integrations/${encodeURIComponent(clientId)}/unified`);
-  return parseJson(res, 'Could not load unified profile integrations.');
+export function connectPlatform(platform, payload) {
+  return apiRequest(
+    clientApiPath('integrations', `/${encodeURIComponent(platform)}`),
+    { method: 'POST', body: payload },
+    `Failed to connect ${platform}.`,
+  );
 }
 
-export async function connectPlatform(platform, payload) {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/integrations/${encodeURIComponent(clientId)}/${encodeURIComponent(platform)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  return parseJson(res, `Failed to connect ${platform}.`);
+export function disconnectPlatform(platform) {
+  return apiRequest(
+    clientApiPath('integrations', `/${encodeURIComponent(platform)}`),
+    { method: 'DELETE' },
+    `Failed to disconnect ${platform}.`,
+  );
 }
 
-export async function disconnectPlatform(platform) {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/integrations/${encodeURIComponent(clientId)}/${encodeURIComponent(platform)}`, {
-    method: 'DELETE',
-  });
-  return parseJson(res, `Failed to disconnect ${platform}.`);
+export function pollBackgroundJob(jobId) {
+  return apiRequest(`/api/jobs/${encodeURIComponent(jobId)}`, {}, 'Could not check background job status.');
 }
 
-export async function pollBackgroundJob(jobId) {
-  const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
-  return parseJson(res, 'Could not check background job status.');
+export function generateRepoTest(repoFullName) {
+  return apiRequest(
+    clientApiPath('intelligence', '/repositories/test/generate'),
+    { method: 'POST', body: { repoFullName } },
+    'Could not generate your 10-question project test.',
+  );
 }
 
-export async function generateRepoTest(repoFullName) {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/intelligence/${encodeURIComponent(clientId)}/repositories/test/generate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ repoFullName }),
-  });
-  return parseJson(res, 'Could not generate your 10-question project test.');
-}
-
-export async function submitRepoTest({ sessionId, answers }) {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/intelligence/${encodeURIComponent(clientId)}/repositories/test/submit`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sessionId, answers }),
-  });
-  return parseJson(res, 'Could not grade your 10-question project test.');
+export function submitRepoTest({ sessionId, answers }) {
+  return apiRequest(
+    clientApiPath('intelligence', '/repositories/test/submit'),
+    { method: 'POST', body: { sessionId, answers } },
+    'Could not grade your 10-question project test.',
+  );
 }

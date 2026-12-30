@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { clientIdField, defineModel } from './schemaHelpers.js';
 
 const fileAnalysisSchema = new mongoose.Schema(
   {
@@ -80,9 +81,10 @@ const skillEvidenceItemSchema = new mongoose.Schema(
   { _id: false },
 );
 
-const repositoryAnalysisSchema = new mongoose.Schema(
+export const RepositoryAnalysis = defineModel(
+  'RepositoryAnalysis',
   {
-    clientId: { type: String, required: true, index: true },
+    clientId: clientIdField(),
     repoFullName: { type: String, required: true, index: true },
     repoName: { type: String, required: true },
     defaultBranch: { type: String, default: 'main' },
@@ -141,11 +143,9 @@ const repositoryAnalysisSchema = new mongoose.Schema(
     rateLimitResetAt: { type: Date, default: null },
     analyzedAt: { type: Date, default: Date.now },
   },
-  { timestamps: true },
+  {
+    configure(schema) {
+      schema.index({ clientId: 1, repoFullName: 1 }, { unique: true });
+    },
+  },
 );
-
-repositoryAnalysisSchema.index({ clientId: 1, repoFullName: 1 }, { unique: true });
-
-export const RepositoryAnalysis =
-  mongoose.models.RepositoryAnalysis ||
-  mongoose.model('RepositoryAnalysis', repositoryAnalysisSchema);

@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
+import { clientIdField, defineModel, trimmedStringField } from './schemaHelpers.js';
 
-const notificationSchema = new mongoose.Schema(
+export const Notification = defineModel(
+  'Notification',
   {
-    clientId: { type: String, required: true, index: true },
+    clientId: clientIdField(),
     type: {
       type: String,
       enum: [
@@ -23,23 +25,21 @@ const notificationSchema = new mongoose.Schema(
       enum: ['low', 'normal', 'high'],
       default: 'normal',
     },
-    title: { type: String, required: true, trim: true, maxlength: 140 },
-    body: { type: String, required: true, trim: true, maxlength: 420 },
+    title: trimmedStringField({ required: true, maxlength: 140 }),
+    body: trimmedStringField({ required: true, maxlength: 420 }),
     actionLabel: { type: String, default: 'Open', maxlength: 48 },
     actionPath: { type: String, default: '/dashboard', maxlength: 160 },
     read: { type: Boolean, default: false },
     dismissed: { type: Boolean, default: false },
     meta: { type: mongoose.Schema.Types.Mixed, default: {} },
   },
-  { timestamps: true },
+  {
+    configure(schema) {
+      schema.index({ clientId: 1, dismissed: 1, createdAt: -1 });
+      schema.index(
+        { clientId: 1, dedupeKey: 1 },
+        { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string', $gt: '' } } },
+      );
+    },
+  },
 );
-
-notificationSchema.index({ clientId: 1, dismissed: 1, createdAt: -1 });
-notificationSchema.index(
-  { clientId: 1, dedupeKey: 1 },
-  { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string', $gt: '' } } },
-);
-
-export const Notification =
-  mongoose.models.Notification ||
-  mongoose.model('Notification', notificationSchema);

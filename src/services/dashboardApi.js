@@ -1,5 +1,11 @@
 import {
+  clientApiPath,
   getOrCreateClientId,
+  readStorageJson,
+  tryApiRequest,
+  writeStorageJson,
+} from './apiClient';
+import {
   loadCompletedLocalProfile,
   saveCompletedLocalProfile,
 } from './onboardingApi';
@@ -13,38 +19,19 @@ import {
 const LOCAL_JOURNEY_KEY = 'skillbridge_journey_v1';
 
 function loadLocalJourney() {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(LOCAL_JOURNEY_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  return readStorageJson(LOCAL_JOURNEY_KEY, null);
 }
 
 function saveLocalJourney(journey) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(LOCAL_JOURNEY_KEY, JSON.stringify(journey));
-  } catch {
-    // Ignore quota issues.
-  }
+  writeStorageJson(LOCAL_JOURNEY_KEY, journey);
 }
 
 export async function fetchDashboardPayload() {
-  const clientId = getOrCreateClientId();
-
-  // Attempt live Express + MongoDB backend first
-  try {
-    const res = await fetch(`/api/dashboard/${encodeURIComponent(clientId)}`);
-    if (res.ok) {
-      const json = await res.json();
-      saveCompletedLocalProfile({ ...json.profile, persistedIn: 'mongodb' });
-      saveLocalJourney(json.journey);
-      return { ...json, persistedIn: 'mongodb' };
-    }
-  } catch {
-    // Backend unavailable — proceed cleanly with local preview if user completed onboarding locally.
+  const json = await tryApiRequest(clientApiPath('dashboard'));
+  if (json) {
+    saveCompletedLocalProfile({ ...json.profile, persistedIn: 'mongodb' });
+    saveLocalJourney(json.journey);
+    return { ...json, persistedIn: 'mongodb' };
   }
 
   const localProfile = loadCompletedLocalProfile();
@@ -68,12 +55,11 @@ export async function toggleMilestone(currentPayload, milestoneId) {
   const clientId = currentPayload.profile.clientId || getOrCreateClientId();
 
   if (currentPayload.persistedIn === 'mongodb') {
-    const res = await fetch(
-      `/api/journey/${encodeURIComponent(clientId)}/milestones/${encodeURIComponent(milestoneId)}/toggle`,
+    const json = await tryApiRequest(
+      clientApiPath('journey', `/milestones/${encodeURIComponent(milestoneId)}/toggle`, clientId),
       { method: 'POST' },
     );
-    if (res.ok) {
-      const json = await res.json();
+    if (json) {
       saveCompletedLocalProfile({ ...json.profile, persistedIn: 'mongodb' });
       saveLocalJourney(json.journey);
       return { ...json, persistedIn: 'mongodb' };
@@ -94,16 +80,11 @@ export async function submitDestinationAssessment(currentPayload, destinationId,
   const clientId = currentPayload.profile.clientId || getOrCreateClientId();
 
   if (currentPayload.persistedIn === 'mongodb') {
-    const res = await fetch(
-      `/api/journey/${encodeURIComponent(clientId)}/destinations/${encodeURIComponent(destinationId)}/assess`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ outcome }),
-      },
+    const json = await tryApiRequest(
+      clientApiPath('journey', `/destinations/${encodeURIComponent(destinationId)}/assess`, clientId),
+      { method: 'POST', body: { outcome } },
     );
-    if (res.ok) {
-      const json = await res.json();
+    if (json) {
       saveLocalJourney(json.journey);
       return { ...json, persistedIn: 'mongodb' };
     }
@@ -121,14 +102,13 @@ export async function submitDestinationAssessment(currentPayload, destinationId,
 
 export async function addLearnedLogEntry(currentPayload, { topic, note, goalTag }) {
   const clientId = currentPayload.profile.clientId || getOrCreateClientId();
+
   if (currentPayload.persistedIn === 'mongodb') {
-    const res = await fetch(`/api/journey/${encodeURIComponent(clientId)}/learned-log`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic, note, goalTag }),
-    });
-    if (res.ok) {
-      const json = await res.json();
+    const json = await tryApiRequest(
+      clientApiPath('journey', '/learned-log', clientId),
+      { method: 'POST', body: { topic, note, goalTag } },
+    );
+    if (json) {
       const nextJourney = { ...currentPayload.journey, learnedLog: json.learnedLog };
       saveLocalJourney(nextJourney);
       return { ...currentPayload, journey: nextJourney };

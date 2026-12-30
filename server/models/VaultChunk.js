@@ -1,13 +1,15 @@
 import mongoose from 'mongoose';
+import { clientIdField, defineModel } from './schemaHelpers.js';
 
 /**
  * MongoDB Atlas Vector Search compatible chunk schema.
  * Create an Atlas Vector Search index on `vaultchunks` targeting `embedding` (768 dims, cosine)
  * with filter field `clientId` for strict user-level isolation.
  */
-const vaultChunkSchema = new mongoose.Schema(
+export const VaultChunk = defineModel(
+  'VaultChunk',
   {
-    clientId: { type: String, required: true, index: true },
+    clientId: clientIdField(),
     documentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'VaultDocument',
@@ -25,10 +27,9 @@ const vaultChunkSchema = new mongoose.Schema(
     embedding: { type: [Number], default: [] },
     tokensEstimate: { type: Number, default: 0 },
   },
-  { timestamps: true },
+  {
+    configure(schema) {
+      schema.index({ clientId: 1, documentId: 1, chunkIndex: 1 });
+    },
+  },
 );
-
-vaultChunkSchema.index({ clientId: 1, documentId: 1, chunkIndex: 1 });
-
-export const VaultChunk =
-  mongoose.models.VaultChunk || mongoose.model('VaultChunk', vaultChunkSchema);

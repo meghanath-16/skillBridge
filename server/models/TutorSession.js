@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { clientIdField, defineModel } from './schemaHelpers.js';
 
 const messageSchema = new mongoose.Schema(
   {
@@ -40,21 +41,14 @@ const messageSchema = new mongoose.Schema(
   { _id: false },
 );
 
-const tutorSessionSchema = new mongoose.Schema(
-  {
-    clientId: { type: String, required: true, index: true },
-    title: { type: String, default: 'New tutoring session', maxlength: 140 },
-    mode: { type: String, enum: ['explain', 'socratic', 'repo', 'debug'], default: 'explain' },
-    depth: { type: String, enum: ['simple', 'standard', 'deep'], default: 'standard' },
-    messages: { type: [messageSchema], default: [] },
-    understoodTopics: { type: [String], default: [] },
-    revisionTopics: { type: [String], default: [] },
-    aiSource: { type: String, default: 'gemini' },
-    lastMessageAt: { type: Date, default: Date.now },
-  },
-  { timestamps: true },
-);
-
-export const TutorSession =
-  mongoose.models.TutorSession ||
-  mongoose.model('TutorSession', tutorSessionSchema);
+export const TutorSession = defineModel('TutorSession', {
+  clientId: clientIdField(),
+  title: { type: String, default: 'New tutoring session', maxlength: 140 },
+  mode: { type: String, enum: ['explain', 'socratic', 'repo', 'debug'], default: 'explain' },
+  depth: { type: String, enum: ['simple', 'standard', 'deep'], default: 'standard' },
+  messages: { type: [messageSchema], default: [] },
+  understoodTopics: { type: [String], default: [] },
+  revisionTopics: { type: [String], default: [] },
+  aiSource: { type: String, default: 'gemini' },
+  lastMessageAt: { type: Date, default: Date.now },
+});

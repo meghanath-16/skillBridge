@@ -1,49 +1,33 @@
-import { getOrCreateClientId } from './onboardingApi';
+import { apiRequest, clientApiPath } from './apiClient';
 
-async function parseJson(res, fallback) {
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error || fallback);
-  return json;
+export function fetchProjectsEval() {
+  return apiRequest(clientApiPath('projects-eval'), {}, 'Could not load project evaluation tasks.');
 }
 
-export async function fetchProjectsEval() {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/projects-eval/${encodeURIComponent(clientId)}`);
-  return parseJson(res, 'Could not load project evaluation tasks.');
+export function runProjectTests({ taskId, code }) {
+  return apiRequest(
+    clientApiPath('projects-eval', '/run'),
+    { method: 'POST', body: { taskId, code } },
+    'Failed to run isolated project tests.',
+  );
 }
 
-export async function runProjectTests({ taskId, code }) {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/projects-eval/${encodeURIComponent(clientId)}/run`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ taskId, code }),
-  });
-  return parseJson(res, 'Failed to run isolated project tests.');
+export function submitProjectEvaluation({ taskId, code, explanation }) {
+  return apiRequest(
+    clientApiPath('projects-eval', '/submit'),
+    { method: 'POST', body: { taskId, code, explanation } },
+    'Failed to evaluate project submission.',
+  );
 }
 
-export async function submitProjectEvaluation({ taskId, code, explanation }) {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/projects-eval/${encodeURIComponent(clientId)}/submit`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ taskId, code, explanation }),
-  });
-  return parseJson(res, 'Failed to evaluate project submission.');
+export function fetchSystemDesignData() {
+  return apiRequest(clientApiPath('system-design'), {}, 'Could not load system design scenarios.');
 }
 
-export async function fetchSystemDesignData() {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/system-design/${encodeURIComponent(clientId)}`);
-  return parseJson(res, 'Could not load system design scenarios.');
-}
-
-export async function submitSystemDesign({ scenarioId, design }) {
-  const clientId = getOrCreateClientId();
-  const res = await fetch(`/api/system-design/${encodeURIComponent(clientId)}/submit`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ scenarioId, design }),
-  });
-  return parseJson(res, 'Failed to evaluate architecture design.');
+export function submitSystemDesign({ scenarioId, design }) {
+  return apiRequest(
+    clientApiPath('system-design', '/submit'),
+    { method: 'POST', body: { scenarioId, design } },
+    'Failed to evaluate architecture design.',
+  );
 }

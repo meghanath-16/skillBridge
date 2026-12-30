@@ -1,25 +1,18 @@
-import mongoose from 'mongoose';
+import { clientIdField, defineModel, trimmedStringField } from './schemaHelpers.js';
 
-const userSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true, trim: true, maxlength: 80 },
-    email: {
-      type: String,
-      required: true,
-      unique: true,
-      lowercase: true,
-      trim: true,
-      index: true,
-    },
-    passwordHash: { type: String, required: true },
-    clientId: { type: String, required: true, unique: true, index: true },
-    profileType: {
-      type: String,
-      enum: ['student', 'professional'],
-      default: 'student',
-    },
+export const User = defineModel('User', {
+  name: trimmedStringField({ required: true, maxlength: 80 }),
+  email: trimmedStringField({
+    required: true,
+    unique: true,
+    lowercase: true,
+    index: true,
+  }),
+  passwordHash: { type: String, required: true },
+  clientId: clientIdField({ unique: true }),
+  profileType: {
+    type: String,
+    enum: ['student', 'professional'],
+    default: 'student',
   },
-  { timestamps: true },
-);
-
-export const User = mongoose.models.User || mongoose.model('User', userSchema);
+});
