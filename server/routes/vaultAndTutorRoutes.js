@@ -27,7 +27,7 @@ function ensureDb(res) {
   return true;
 }
 
-// ---------- PROMPT 4: PERSONAL KNOWLEDGE VAULT & RAG ----------
+// Personal Knowledge Vault endpoints
 
 router.get('/vault/:clientId/documents', async (req, res) => {
   if (!ensureDb(res)) return;
@@ -175,7 +175,7 @@ router.post('/vault/:clientId/generate-practice', async (req, res) => {
   }
 });
 
-// ---------- PROMPT 5: PERSONALISED AI TUTORING SYSTEM ----------
+// AI tutoring session endpoints
 
 router.get('/tutor/:clientId/sessions', async (req, res) => {
   if (!ensureDb(res)) return;

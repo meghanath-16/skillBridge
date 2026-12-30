@@ -247,7 +247,7 @@ export function TutorPage() {
                               key={ri}
                               href={res.url}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="flex items-center justify-between gap-2 border border-rule bg-paper px-3 py-2 text-[12.5px] text-ink hover:border-amber transition-colors rounded-[2px]"
                             >
                               <span className="inline-flex items-center gap-2 min-w-0">

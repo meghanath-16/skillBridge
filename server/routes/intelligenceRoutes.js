@@ -41,7 +41,7 @@ function ensureDb(res) {
   return true;
 }
 
-// ---------- PROMPT 2: DEEP GITHUB REPOSITORY INTELLIGENCE ----------
+// Deep GitHub repository analysis
 
 // Store GitHub OAuth / PAT encrypted at rest (never returned to client!)
 router.post('/intelligence/:clientId/github/token', async (req, res) => {
@@ -249,7 +249,7 @@ router.post('/intelligence/:clientId/repositories/test/submit', async (req, res)
   }
 });
 
-// ---------- PROMPT 3: PROFESSIONAL PROFILE INTEGRATIONS (5 PLATFORMS) ----------
+// Professional profile integrations
 
 router.get('/integrations/:clientId/unified', async (req, res) => {
   if (!ensureDb(res)) return;

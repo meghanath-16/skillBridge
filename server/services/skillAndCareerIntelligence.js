@@ -1,6 +1,5 @@
 /**
- * Prompt 6 — 5-State Skill Intelligence & Prerequisite Relationship Graph
- * Prompt 7 — 7-Career Readiness, Prioritised Roadmap & Official Certification Intelligence
+ * Skill evidence states, prerequisite graph, target role readiness, and certifications.
  */
 
 export const EVIDENCE_STATES = [
@@ -243,7 +242,7 @@ export function buildDetailedSkillIntelligence({
   };
 }
 
-// ---------- PROMPT 7: 7 TARGET CAREERS & CERTIFICATION INTELLIGENCE ----------
+// Target career tracks and certification catalog
 
 export const SEVEN_CAREER_TARGETS = [
   {

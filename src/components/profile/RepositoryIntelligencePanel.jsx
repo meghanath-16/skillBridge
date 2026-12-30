@@ -341,7 +341,7 @@ export function RepositoryIntelligencePanel() {
                             key={ri}
                             href={r.url}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 border border-rule bg-paper-elevated px-2.5 py-1 text-[12px] text-ink hover:border-amber transition-colors"
                           >
                             {r.kind === 'video' ? <Video className="h-3 w-3 text-sienna" /> : <BookOpen className="h-3 w-3 text-amber-text" />}

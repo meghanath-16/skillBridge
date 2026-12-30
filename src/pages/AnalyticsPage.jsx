@@ -634,7 +634,7 @@ export function AnalyticsPage() {
                   <span className={c.completed ? 'text-verdigris font-medium' : 'text-ink'}>
                     {c.completed ? '✓ ' : ''}{c.title}
                   </span>
-                  <a href={c.officialUrl} target="_blank" rel="noreferrer" className="text-ink-muted hover:text-ink shrink-0">
+                  <a href={c.officialUrl} target="_blank" rel="noopener noreferrer" className="text-ink-muted hover:text-ink shrink-0">
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 </li>

@@ -1,10 +1,15 @@
 import crypto from 'node:crypto';
 
+const EPHEMERAL_DEV_KEY = crypto.randomBytes(32).toString('hex');
+
 function getVaultKey() {
-  const secret =
-    process.env.TOKEN_ENCRYPTION_KEY ||
-    process.env.JWT_SECRET ||
-    'skillbridge-dev-encryption-key-replace-in-prod';
+  const secret = (process.env.TOKEN_ENCRYPTION_KEY || process.env.JWT_SECRET || '').trim();
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('TOKEN_ENCRYPTION_KEY or JWT_SECRET must be set in production.');
+    }
+    return crypto.createHash('sha256').update(EPHEMERAL_DEV_KEY).digest();
+  }
   return crypto.createHash('sha256').update(secret).digest();
 }
 

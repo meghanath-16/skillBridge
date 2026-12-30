@@ -1,7 +1,7 @@
 import { analyzeCodeMetrics } from './sandboxRunner.js';
 import { isGeminiConfigured } from './geminiService.js';
 
-// ---------- PROMPT 8: PRACTICAL PROJECT TASKS (3 LEVELS) ----------
+// Practical project tasks across three difficulty tiers
 
 export const PROJECT_TASKS = [
   {
@@ -300,7 +300,7 @@ export function evaluateProjectDimensions({ code = '', explanation = '', testRes
   };
 }
 
-// ---------- PROMPT 9: SYSTEM DESIGN & ARCHITECTURE ASSESSMENTS ----------
+// System design domains and architecture scenarios
 
 export const DESIGN_DOMAINS = [
   { id: 'requirements', label: 'Requirements gathering', terms: ['requirement', 'user', 'use case', 'read', 'write', 'qps', 'rps'] },

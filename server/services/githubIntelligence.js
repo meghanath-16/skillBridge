@@ -360,6 +360,54 @@ function buildAnalysisFromSourceEntries({
   };
 }
 
+function collectPackageJsonDeps(rawText, dependencies, frameworks) {
+  try {
+    const pkg = JSON.parse(rawText);
+    Object.keys({ ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) }).forEach((d) => {
+      dependencies.add(d);
+      if (FRAMEWORK_MAP[d]) frameworks.add(FRAMEWORK_MAP[d]);
+    });
+  } catch { /* ignore malformed package.json */ }
+}
+
+function collectRequirementsDeps(rawText, dependencies, frameworks) {
+  String(rawText || '').split('\n').forEach((line) => {
+    const pkg = line.trim().split(/[=<>!~]/)[0].trim().toLowerCase();
+    if (pkg && !pkg.startsWith('#')) {
+      dependencies.add(pkg);
+      if (FRAMEWORK_MAP[pkg]) frameworks.add(FRAMEWORK_MAP[pkg]);
+    }
+  });
+}
+
+function toAnalyzedFile(path, content, size, sha = '') {
+  const details = extractModuleDetails(content);
+  return {
+    path,
+    sha,
+    size: size || content.length,
+    language: path.split('.').pop(),
+    layer: classifyLayer(path, content),
+    imports: details.imports,
+    exports: details.exports,
+    functions: details.functions,
+    concepts: details.concepts,
+    complexity: details.complexity,
+    excerpt: content.split('\n').slice(0, 50).join('\n').slice(0, 2200),
+    lastAnalyzedAt: new Date(),
+  };
+}
+
+async function fetchDecodedGitHubFile(repoFullName, filePath, branch, headers) {
+  const res = await fetch(
+    `https://api.github.com/repos/${repoFullName}/contents/${encodeRepoPath(filePath)}?ref=${encodeURIComponent(branch)}`,
+    { headers, signal: AbortSignal.timeout(12000) },
+  );
+  if (!res.ok) return null;
+  const json = await res.json();
+  return json.content ? Buffer.from(json.content, 'base64').toString('utf8') : null;
+}
+
 export async function runDeepRepositoryAnalysis({
   repoFullName,
   encryptedToken = '',
@@ -377,21 +425,18 @@ export async function runDeepRepositoryAnalysis({
   const analyzedFiles = [];
   let newlyAnalyzed = 0;
   let skippedUnchanged = 0;
-  let rateLimitRemaining = null;
-  let rateLimitReset = null;
 
   const repoRes = await fetch(`https://api.github.com/repos/${repoFullName}`, {
     headers,
     signal: AbortSignal.timeout(12000),
   });
-  rateLimitRemaining = repoRes.headers.get('x-ratelimit-remaining');
-  rateLimitReset = repoRes.headers.get('x-ratelimit-reset');
+  const rateLimitRemaining = repoRes.headers.get('x-ratelimit-remaining');
+  const rateLimitReset = repoRes.headers.get('x-ratelimit-reset');
 
   if (repoRes.status === 401) throw new Error('GitHub rejected the saved token (401). Update or remove it under "Access Token".');
   if (repoRes.status === 404) throw new Error(`Repository "${repoFullName}" not found or inaccessible.`);
 
   if (repoRes.status === 403) {
-    // Public archive fallback — avoids GitHub REST API 60 req/hr limit cleanly!
     usedTarballFallback = true;
     const tar = await fetchPublicRepoViaTarball(repoFullName);
     branch = tar.branch;
@@ -400,43 +445,13 @@ export async function runDeepRepositoryAnalysis({
     const pkgEntry = tar.entries.find((e) => e.path === 'package.json' || e.path.endsWith('/package.json'));
     if (pkgEntry) {
       pkgPath = pkgEntry.path;
-      try {
-        const pkg = JSON.parse(pkgEntry.content);
-        Object.keys({ ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) }).forEach((d) => {
-          dependencies.add(d);
-          if (FRAMEWORK_MAP[d]) frameworks.add(FRAMEWORK_MAP[d]);
-        });
-      } catch { /* ignore */ }
+      collectPackageJsonDeps(pkgEntry.content, dependencies, frameworks);
     }
     const reqEntry = tar.entries.find((e) => e.path.endsWith('requirements.txt'));
-    if (reqEntry) {
-      reqEntry.content.split('\n').forEach((line) => {
-        const pkg = line.trim().split(/[=<>!~]/)[0].trim().toLowerCase();
-        if (pkg && !pkg.startsWith('#')) {
-          dependencies.add(pkg);
-          if (FRAMEWORK_MAP[pkg]) frameworks.add(FRAMEWORK_MAP[pkg]);
-        }
-      });
-    }
+    if (reqEntry) collectRequirementsDeps(reqEntry.content, dependencies, frameworks);
 
-    const sourceEntries = tar.entries.filter((e) => SOURCE_EXT.test(e.path) && e.size < 60000).slice(0, 14);
-    for (const item of sourceEntries) {
-      const details = extractModuleDetails(item.content);
-      const layer = classifyLayer(item.path, item.content);
-      analyzedFiles.push({
-        path: item.path,
-        sha: '',
-        size: item.size,
-        language: item.path.split('.').pop(),
-        layer,
-        imports: details.imports,
-        exports: details.exports,
-        functions: details.functions,
-        concepts: details.concepts,
-        complexity: details.complexity,
-        excerpt: item.content.split('\n').slice(0, 50).join('\n').slice(0, 2200),
-        lastAnalyzedAt: new Date(),
-      });
+    for (const item of tar.entries.filter((e) => SOURCE_EXT.test(e.path) && e.size < 60000).slice(0, 14)) {
+      analyzedFiles.push(toAnalyzedFile(item.path, item.content, item.size));
       newlyAnalyzed += 1;
     }
   } else {
@@ -456,76 +471,26 @@ export async function runDeepRepositoryAnalysis({
     const pkgBlob = blobs.find((b) => b.path === 'package.json' || b.path.endsWith('/package.json'));
     if (pkgBlob) {
       pkgPath = pkgBlob.path;
-      try {
-        const pRes = await fetch(
-          `https://api.github.com/repos/${repoFullName}/contents/${encodeRepoPath(pkgBlob.path)}?ref=${encodeURIComponent(branch)}`,
-          { headers, signal: AbortSignal.timeout(12000) },
-        );
-        if (pRes.ok) {
-          const pJson = await pRes.json();
-          const pkg = JSON.parse(Buffer.from(pJson.content || '', 'base64').toString('utf8'));
-          Object.keys({ ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) }).forEach((d) => {
-            dependencies.add(d);
-            if (FRAMEWORK_MAP[d]) frameworks.add(FRAMEWORK_MAP[d]);
-          });
-        }
-      } catch { /* ignore */ }
+      const pkgText = await fetchDecodedGitHubFile(repoFullName, pkgBlob.path, branch, headers).catch(() => null);
+      if (pkgText) collectPackageJsonDeps(pkgText, dependencies, frameworks);
     }
-
     const reqBlob = blobs.find((b) => b.path.endsWith('requirements.txt'));
     if (reqBlob) {
-      try {
-        const rRes = await fetch(
-          `https://api.github.com/repos/${repoFullName}/contents/${encodeRepoPath(reqBlob.path)}?ref=${encodeURIComponent(branch)}`,
-          { headers, signal: AbortSignal.timeout(12000) },
-        );
-        if (rRes.ok) {
-          const rJson = await rRes.json();
-          Buffer.from(rJson.content || '', 'base64').toString('utf8').split('\n').forEach((line) => {
-            const pkg = line.trim().split(/[=<>!~]/)[0].trim().toLowerCase();
-            if (pkg && !pkg.startsWith('#')) {
-              dependencies.add(pkg);
-              if (FRAMEWORK_MAP[pkg]) frameworks.add(FRAMEWORK_MAP[pkg]);
-            }
-          });
-        }
-      } catch { /* ignore */ }
+      const reqText = await fetchDecodedGitHubFile(repoFullName, reqBlob.path, branch, headers).catch(() => null);
+      if (reqText) collectRequirementsDeps(reqText, dependencies, frameworks);
     }
 
     const prevByPath = new Map((previousAnalysis?.files || []).map((f) => [f.path, f]));
-    const targetFiles = blobs.filter((b) => SOURCE_EXT.test(b.path) && (b.size || 0) < 60000).slice(0, 14);
-
-    for (const item of targetFiles) {
+    for (const item of blobs.filter((b) => SOURCE_EXT.test(b.path) && (b.size || 0) < 60000).slice(0, 14)) {
       const prev = prevByPath.get(item.path);
       if (prev && prev.sha && prev.sha === item.sha) {
         analyzedFiles.push(prev);
         skippedUnchanged += 1;
         continue;
       }
-      const fRes = await fetch(
-        `https://api.github.com/repos/${repoFullName}/contents/${encodeRepoPath(item.path)}?ref=${encodeURIComponent(branch)}`,
-        { headers, signal: AbortSignal.timeout(12000) },
-      );
-      if (!fRes.ok) continue;
-      const fJson = await fRes.json();
-      if (!fJson.content) continue;
-      const content = Buffer.from(fJson.content, 'base64').toString('utf8');
-      const details = extractModuleDetails(content);
-      const layer = classifyLayer(item.path, content);
-      analyzedFiles.push({
-        path: item.path,
-        sha: item.sha,
-        size: item.size || content.length,
-        language: item.path.split('.').pop(),
-        layer,
-        imports: details.imports,
-        exports: details.exports,
-        functions: details.functions,
-        concepts: details.concepts,
-        complexity: details.complexity,
-        excerpt: content.split('\n').slice(0, 50).join('\n').slice(0, 2200),
-        lastAnalyzedAt: new Date(),
-      });
+      const content = await fetchDecodedGitHubFile(repoFullName, item.path, branch, headers);
+      if (!content) continue;
+      analyzedFiles.push(toAnalyzedFile(item.path, content, item.size, item.sha));
       newlyAnalyzed += 1;
     }
   }

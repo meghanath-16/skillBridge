@@ -175,7 +175,7 @@ export function LearningExperiencePage() {
                     key={i}
                     href={r.url}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className={`flex items-center justify-between gap-2 border px-3 py-2 text-[12.5px] transition-colors ${
                       lamp
                         ? 'border-obsidian-rule hover:border-amber-glow text-obsidian-ink'
@@ -380,7 +380,7 @@ export function LearningExperiencePage() {
                     <a
                       href={res.url}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="group flex items-baseline justify-between gap-4"
                     >
                       <div>

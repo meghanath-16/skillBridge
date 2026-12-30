@@ -188,7 +188,7 @@ export function CareerExplorerPage() {
                 <a
                   href={cert.officialUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 font-editorial text-[23px] text-ink hover:underline"
                 >
                   <span>{cert.title}</span>

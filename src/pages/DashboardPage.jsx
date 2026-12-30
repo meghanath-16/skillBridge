@@ -393,7 +393,7 @@ export function DashboardPage() {
                   <p className="font-medium text-ink">{c.title}</p>
                   <p className="text-[12px] text-ink-muted">{c.provider} · {c.difficulty}</p>
                 </div>
-                <a href={c.officialUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-index text-[10px] uppercase text-amber-text hover:underline shrink-0">
+                <a href={c.officialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-index text-[10px] uppercase text-amber-text hover:underline shrink-0">
                   <span>Official</span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
@@ -413,7 +413,7 @@ export function DashboardPage() {
                 key={i}
                 href={r.url}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="border border-rule bg-paper-elevated p-3.5 flex items-start justify-between gap-2 hover:border-amber transition-colors text-[13px]"
               >
                 <span className="inline-flex items-start gap-2 min-w-0">

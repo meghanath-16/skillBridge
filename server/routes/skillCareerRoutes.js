@@ -24,7 +24,7 @@ function ensureDb(res) {
   return true;
 }
 
-// Prompt 6 — Full 5-state Skill Intelligence & Prerequisite Graph
+// Skill intelligence and prerequisite graph
 router.get('/skill-intelligence/:clientId', async (req, res) => {
   if (!ensureDb(res)) return;
   try {
@@ -59,7 +59,7 @@ router.get('/skill-intelligence/:clientId', async (req, res) => {
   }
 });
 
-// Prompt 7 — 7-Career Readiness, Prioritised Roadmap & Official Certifications
+// Target role readiness and official certifications
 router.get('/career-readiness/:clientId', async (req, res) => {
   if (!ensureDb(res)) return;
   try {

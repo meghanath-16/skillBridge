@@ -28,7 +28,7 @@ function ensureDb(res) {
   return true;
 }
 
-// ---------- PROMPT 8: PRACTICAL PROJECT EVALUATION ----------
+// Practical project evaluations
 
 router.get('/projects-eval/:clientId', async (req, res) => {
   if (!ensureDb(res)) return;
@@ -137,7 +137,7 @@ router.post('/projects-eval/:clientId/submit', async (req, res) => {
   }
 });
 
-// ---------- PROMPT 9: SYSTEM DESIGN & ARCHITECTURE ASSESSMENTS ----------
+// System design and architecture assessments
 
 router.get('/system-design/:clientId', async (req, res) => {
   if (!ensureDb(res)) return;

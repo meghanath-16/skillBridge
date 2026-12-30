@@ -164,7 +164,7 @@ export function DebriefPanel({ attempt, onBack, onStartBigTest, busyBigTest = fa
                     <a
                       href={cert.officialUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-index text-[10.5px] uppercase text-amber-text hover:underline shrink-0"
                     >
                       <span>Official page</span>

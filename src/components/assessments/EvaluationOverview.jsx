@@ -231,7 +231,7 @@ export function EvaluationOverview({
                   {overview.github.repositories.map((repo) => (
                     <li key={repo.fullName} className="py-3.5 flex flex-wrap justify-between gap-2 text-[14px]">
                       <div>
-                        <a href={repo.htmlUrl} target="_blank" rel="noreferrer" className="font-medium text-ink hover:underline">
+                        <a href={repo.htmlUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-ink hover:underline">
                           {repo.fullName}
                         </a>
                         <p className="text-[12.5px] text-ink-secondary">

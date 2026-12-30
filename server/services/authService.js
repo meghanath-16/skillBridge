@@ -1,6 +1,15 @@
 import crypto from 'node:crypto';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'skillbridge-dev-secret-change-in-production';
+function resolveJwtSecret() {
+  const configured = (process.env.JWT_SECRET || '').trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET environment variable must be set in production.');
+  }
+  return crypto.randomBytes(32).toString('hex');
+}
+
+const JWT_SECRET = resolveJwtSecret();
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');

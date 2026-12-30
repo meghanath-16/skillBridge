@@ -133,8 +133,7 @@ function computeWindowSummary({ events, scores, days, now }) {
 }
 
 /**
- * Prompt 10 — Builds the full personal technical development analytics payload
- * strictly from real persisted MongoDB records. Zero fake charts or fabricated stats.
+ * Aggregates personal development analytics from persisted records.
  */
 export function buildPersonalAnalyticsPayload({
   profile,
