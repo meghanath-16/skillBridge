@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { apiLimiter } from '../middleware/rateLimiters.js';
 import mongoose from 'mongoose';
 import { OnboardingProfile } from '../models/OnboardingProfile.js';
 import { AssessmentAttempt } from '../models/AssessmentAttempt.js';
@@ -40,6 +41,7 @@ import { emitNotification, resolvePreferences } from '../services/notificationSe
 import { sanitizeString } from '../validation/validateOnboarding.js';
 
 const router = Router();
+router.use(apiLimiter);
 
 function ensureDb(res) {
   if (mongoose.connection.readyState !== 1) {

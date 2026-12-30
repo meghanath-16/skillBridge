@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { apiLimiter } from '../middleware/rateLimiters.js';
 import mongoose from 'mongoose';
 import { OnboardingProfile } from '../models/OnboardingProfile.js';
 import {
@@ -12,6 +13,7 @@ import { isRedisConnected, cacheInvalidateClient } from '../services/redisClient
 import { isGeminiConfigured } from '../services/geminiService.js';
 
 const router = Router();
+router.use(apiLimiter);
 
 function ensureDbConnected(res) {
   if (mongoose.connection.readyState !== 1) {

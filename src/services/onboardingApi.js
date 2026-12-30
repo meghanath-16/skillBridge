@@ -6,10 +6,15 @@ export function getOrCreateClientId() {
   if (typeof window === 'undefined') return 'server';
   let id = window.localStorage.getItem(CLIENT_ID_KEY);
   if (!id) {
-    id =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `sb_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      id = crypto.randomUUID();
+    } else if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      id = `sb_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+    } else {
+      id = `sb_${Date.now()}`;
+    }
     window.localStorage.setItem(CLIENT_ID_KEY, id);
   }
   return id;

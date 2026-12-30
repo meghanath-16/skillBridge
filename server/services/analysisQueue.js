@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Queue, Worker } from 'bullmq';
 import { isRedisConnected, recordBackgroundJob } from './redisClient.js';
 import { RepositoryAnalysis } from '../models/RepositoryAnalysis.js';
@@ -129,7 +130,7 @@ export function initBullMqIfRedisReady() {
  * Enqueue via BullMQ when Redis is live, or execute cleanly inline otherwise.
  */
 export async function dispatchRepoAnalysis({ clientId, repoFullName }) {
-  const jobId = `repo_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const jobId = `repo_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
 
   if (isRedisConnected() && repoQueue) {
     await recordBackgroundJob(jobId, {

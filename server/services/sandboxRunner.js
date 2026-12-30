@@ -240,15 +240,59 @@ export function runCodeInIsolatedSandbox({ code, entryName, tests }) {
 /**
  * Static code complexity, error-handling, quality, and independence analyzer.
  */
+function detectNestedLoopLinear(src) {
+  // Linear-time nested loop heuristic avoiding backtracking regexes
+  const loopRe = /\b(?:for|while)\s*\(/g;
+  const positions = [];
+  let match;
+  while ((match = loopRe.exec(src)) !== null) {
+    positions.push(match.index);
+  }
+  for (let i = 0; i + 1 < positions.length; i += 1) {
+    const gap = src.slice(positions[i], positions[i + 1]);
+    if (gap.length <= 280 && gap.includes('{') && !gap.includes('\n}\n')) {
+      return true;
+    }
+  }
+  const outerIdx = ['.map(', '.forEach(', '.filter(']
+    .map((tok) => src.indexOf(tok))
+    .filter((i) => i !== -1);
+  for (const idx of outerIdx) {
+    const win = src.slice(idx + 1, idx + 180);
+    if (
+      win.includes('.find(') ||
+      win.includes('.includes(') ||
+      win.includes('.some(') ||
+      win.includes('.filter(') ||
+      win.includes('.indexOf(')
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function detectRecursionLinear(src) {
+  // Linear-time check for function calling its own declared name
+  const declRe = /\bfunction\s+(\w+)\s*\(/g;
+  let match;
+  while ((match = declRe.exec(src)) !== null) {
+    const fnName = match[1];
+    const afterHeader = src.indexOf(')', match.index);
+    if (afterHeader !== -1 && src.slice(afterHeader).includes(`${fnName}(`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function analyzeCodeMetrics(code = '', testResults = [], totalRuntimeMs = 0) {
   const src = String(code);
   const lines = src.split('\n').filter((l) => l.trim() && !l.trim().startsWith('//'));
   const loopMatches = src.match(/\b(for|while)\s*\(/g) || [];
-  const hasNestedLoop =
-    /(for|while)\s*\([^)]*\)\s*\{[\s\S]{0,280}(for|while)\s*\(/.test(src) ||
-    /\.(map|forEach|filter)\([\s\S]{0,180}\.(find|includes|some|filter|indexOf)\(/.test(src);
+  const hasNestedLoop = detectNestedLoopLinear(src);
   const hasHashStructure = /\b(new\s+Map|new\s+Set|\{\s*\})\b/.test(src);
-  const hasRecursion = /function\s+(\w+)\s*\([^)]*\)[\s\S]*\b\1\s*\(/.test(src);
+  const hasRecursion = detectRecursionLinear(src);
   const hasSort = /\.sort\s*\(/.test(src);
 
   let estimatedTime = 'O(n)';
@@ -273,7 +317,13 @@ export function analyzeCodeMetrics(code = '', testResults = [], totalRuntimeMs =
     notes = 'Uses hash-based lookup for efficient linear-time execution.';
   }
 
-  const estimatedSpace = hasHashStructure || /\.map|\.filter|\[.*\]/.test(src) ? 'O(n)' : 'O(1)';
+  const estimatedSpace =
+    hasHashStructure ||
+    src.includes('.map(') ||
+    src.includes('.filter(') ||
+    (src.includes('[') && src.includes(']'))
+      ? 'O(n)'
+      : 'O(1)';
 
   // Code quality heuristics (0..100)
   let quality = 55;

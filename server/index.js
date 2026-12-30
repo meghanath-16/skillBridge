@@ -13,6 +13,7 @@ import skillCareerRoutes from './routes/skillCareerRoutes.js';
 import projectDesignRoutes from './routes/projectDesignRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import { enforceClientIsolation } from './services/authService.js';
+import { rootLimiter } from './middleware/rateLimiters.js';
 import { initRedis } from './services/redisClient.js';
 import { initBullMqIfRedisReady } from './services/analysisQueue.js';
 
@@ -30,7 +31,7 @@ app.use(
   }),
 );
 app.use(express.json({ limit: '5mb' }));
-app.get('/', (_req, res) => {
+app.get('/', rootLimiter, (_req, res) => {
   res.json({
     ok: true,
     service: 'skillbridge-api',

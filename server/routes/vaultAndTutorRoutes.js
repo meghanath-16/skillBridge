@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { apiLimiter } from '../middleware/rateLimiters.js';
 import mongoose from 'mongoose';
 import { VaultDocument } from '../models/VaultDocument.js';
 import { VaultChunk } from '../models/VaultChunk.js';
@@ -16,6 +17,7 @@ import { cacheInvalidateClient } from '../services/redisClient.js';
 import { sanitizeString } from '../validation/validateOnboarding.js';
 
 const router = Router();
+router.use(apiLimiter);
 
 function ensureDb(res) {
   if (mongoose.connection.readyState !== 1) {

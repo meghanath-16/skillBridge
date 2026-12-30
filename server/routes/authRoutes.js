@@ -12,9 +12,11 @@ import {
   signToken,
   verifyPassword,
 } from '../services/authService.js';
+import { authLimiter } from '../middleware/rateLimiters.js';
 import { sanitizeString } from '../validation/validateOnboarding.js';
 
 const router = Router();
+router.use(authLimiter);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function ensureDb(res) {
@@ -127,7 +129,7 @@ router.post('/auth/signup', async (req, res) => {
       return;
     }
 
-    const exists = await User.findOne({ email }).lean();
+    const exists = await User.findOne({ email: { $eq: String(email) } }).lean();
     if (exists) {
       res.status(409).json({ error: 'An account with that email already exists. Try signing in instead.' });
       return;
@@ -136,7 +138,7 @@ router.post('/auth/signup', async (req, res) => {
     // Only reuse guest clientId if no existing account owns it; otherwise mint a fresh isolated ID
     let clientId = existingClientId || crypto.randomUUID();
     if (existingClientId) {
-      const taken = await User.findOne({ clientId: existingClientId }).select('_id').lean();
+      const taken = await User.findOne({ clientId: { $eq: String(existingClientId) } }).select('_id').lean();
       if (taken) clientId = crypto.randomUUID();
     }
 
@@ -184,7 +186,7 @@ router.post('/auth/login', async (req, res) => {
       return;
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: { $eq: String(email) } });
     if (!user || !verifyPassword(password, user.passwordHash)) {
       res.status(401).json({ error: 'Email or password did not match.' });
       return;
@@ -220,11 +222,11 @@ router.post('/auth/login', async (req, res) => {
 router.get('/auth/me', async (req, res) => {
   if (!ensureDb(res)) return;
   const decoded = extractAuthUser(req);
-  if (!decoded) {
+  if (!decoded || !mongoose.isValidObjectId(decoded.userId)) {
     res.status(401).json({ error: 'Not authenticated.' });
     return;
   }
-  const user = await User.findById(decoded.userId).select('-passwordHash').lean();
+  const user = await User.findOne({ _id: { $eq: String(decoded.userId) } }).select('-passwordHash').lean();
   if (!user) {
     res.status(401).json({ error: 'Session expired.' });
     return;

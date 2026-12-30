@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Notification } from '../models/Notification.js';
 import { cacheGet, cacheSet } from './redisClient.js';
 
@@ -204,7 +205,7 @@ export async function emitNotification({
     const doc = await Notification.create({
       clientId,
       type,
-      dedupeKey: dedupeKey || `${type}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
+      dedupeKey: dedupeKey || `${type}:${Date.now()}:${crypto.randomUUID().slice(0, 8)}`,
       priority,
       title: String(title).slice(0, 140),
       body: String(body).slice(0, 420),

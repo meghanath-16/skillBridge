@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
+import { apiLimiter } from '../middleware/rateLimiters.js';
 import mongoose from 'mongoose';
 import { OnboardingProfile } from '../models/OnboardingProfile.js';
 import { RepositoryAnalysis } from '../models/RepositoryAnalysis.js';
@@ -26,6 +28,7 @@ import { cacheInvalidateClient } from '../services/redisClient.js';
 import { sanitizeString } from '../validation/validateOnboarding.js';
 
 const router = Router();
+router.use(apiLimiter);
 
 function ensureDb(res) {
   if (mongoose.connection.readyState !== 1) {
@@ -138,7 +141,7 @@ router.post('/intelligence/:clientId/repositories/test/generate', async (req, re
     }
 
     const generated = await generateTenQuestionRepoTest({ repoAnalysis });
-    const sessionId = `rt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const sessionId = `rt_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     const publicQuestions = generated.questions.map(
       ({ correctOptionId, sampleAnswer, rubricKeywords, explanation, ...pub }) => pub,
     );

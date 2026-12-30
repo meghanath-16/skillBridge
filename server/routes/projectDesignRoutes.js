@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { apiLimiter } from '../middleware/rateLimiters.js';
 import mongoose from 'mongoose';
 import { ProjectEvaluation } from '../models/ProjectEvaluation.js';
 import { SystemDesignAttempt } from '../models/SystemDesignAttempt.js';
@@ -17,6 +18,7 @@ import { emitNotification, resolvePreferences } from '../services/notificationSe
 import { sanitizeString } from '../validation/validateOnboarding.js';
 
 const router = Router();
+router.use(apiLimiter);
 
 function ensureDb(res) {
   if (mongoose.connection.readyState !== 1) {
