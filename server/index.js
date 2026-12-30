@@ -23,6 +23,7 @@ const MONGODB_URI =
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(
   cors({
