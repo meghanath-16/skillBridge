@@ -13,7 +13,7 @@ import skillCareerRoutes from './routes/skillCareerRoutes.js';
 import projectDesignRoutes from './routes/projectDesignRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import { enforceClientIsolation } from './services/authService.js';
-import { rootLimiter } from './middleware/rateLimiters.js';
+import { apiGateLimiter, rootLimiter } from './middleware/rateLimiters.js';
 import { initRedis } from './services/redisClient.js';
 import { initBullMqIfRedisReady } from './services/analysisQueue.js';
 
@@ -40,7 +40,7 @@ app.get('/', rootLimiter, (_req, res) => {
   });
 });
 
-app.use('/api', enforceClientIsolation);
+app.use('/api', apiGateLimiter, enforceClientIsolation);
 
 app.use('/api', authRoutes);
 app.use('/api', onboardingRoutes);
